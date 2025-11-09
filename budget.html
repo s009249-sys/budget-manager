@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Budget Manager — Modern Blue</title>
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg1:#071020; --bg2:#08263a; --card:#0b2540; --muted:#9fb3c9; --accent:#36b0ff; --accent-2:#0ea5a6;
+      --glass: rgba(255,255,255,0.03); --success:#10b981; --danger:#f97373;
+      color-scheme: dark;
+    }
+    *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;letter-spacing:0.1px}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg1),var(--bg2));color:#eaf6ff}
+    .wrap{max-width:1100px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;gap:16px;justify-content:space-between}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#2da6ff);display:flex;align-items:center;justify-content:center;font-weight:700;color:#002033}
+    h1{margin:0;font-size:20px}
+    .sub{color:var(--muted);font-size:13px}
+
+    /* nav */
+    nav{display:flex;gap:8px;align-items:center}
+    .tab{padding:8px 12px;border-radius:10px;background:transparent;border:1px solid rgba(255,255,255,0.03);cursor:pointer;color:var(--muted)}
+    .tab.active{background:linear-gradient(90deg, rgba(54,176,255,0.16), rgba(14,165,166,0.08));color:#e9fbff;border:1px solid rgba(255,255,255,0.06)}
+
+    /* grid */
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:16px;margin-top:18px}
+    @media(max-width:980px){.grid{grid-template-columns:1fr}.wrap{padding:12px}}
+
+    /* card */
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:14px;border:1px solid rgba(255,255,255,0.03)}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    input[type="text"], input[type="number"], input[type="date"], select, textarea{
+      width:100%;padding:9px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;font-size:14px
+    }
+    .row{display:flex;gap:8px}
+    .row .col{flex:1}
+
+    .btn{background:var(--accent);color:#002033;padding:9px 12px;border-radius:10px;border:none;cursor:pointer;font-weight:700}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);font-weight:600}
+    .btn.danger{background:var(--danger);color:#2b0a0a}
+    .small{font-size:13px;color:var(--muted)}
+
+    /* transactions */
+    .transactions{margin-top:12px;max-height:360px;overflow:auto;padding-right:6px}
+    .tx{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;margin-bottom:8px;background:linear-gradient(90deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));border:1px solid rgba(255,255,255,0.02)}
+    .meta{display:flex;gap:12px;align-items:center}
+    .pill{padding:6px 8px;border-radius:999px;font-size:12px}
+    .income{background:rgba(16,185,129,0.12);color:var(--success);border:1px solid rgba(16,185,129,0.08)}
+    .expense{background:rgba(249,115,115,0.08);color:var(--danger);border:1px solid rgba(249,115,115,0.06)}
+    .muted{color:var(--muted);font-size:13px}
+
+    /* summary */
+    .totals{display:flex;flex-direction:column;gap:6px}
+    .tot-row{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);border:1px solid rgba(255,255,255,0.02)}
+
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+
+    /* utility */
+    .flex{display:flex;gap:8px;align-items:center}
+    .space-y-2>*+*{margin-top:8px}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">BM</div>
+        <div>
+          <h1>Budget Manager</h1>
+          <div class="sub">Modern blue dashboard — local-only, single-file</div>
+        </div>
+      </div>
+
+      <nav id="nav">
+        <button class="tab active" data-tab="home">Home</button>
+        <button class="tab" data-tab="transactions">Transactions</button>
+        <button class="tab" data-tab="summary">Summary</button>
+        <button class="tab" data-tab="chart">Chart</button>
+      </nav>
+    </header>
+
+    <div class="grid">
+      <!-- main column -->
+      <div>
+        <!-- HOME VIEW -->
+        <div id="view-home" class="view">
+          <div class="card">
+            <h2 style="margin:0 0 8px 0">Add transaction</h2>
+            <div class="small">Add incomes or expenses — saved locally in your browser.</div>
+
+            <form id="txForm" style="margin-top:12px">
+              <div class="row">
+                <div class="col">
+                  <label>Type</label>
+                  <select id="type">
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                  </select>
+                </div>
+                <div style="width:130px">
+                  <label>Category</label>
+                  <select id="category">
+                    <option>General</option>
+                    <option>Groceries</option>
+                    <option>Transport</option>
+                    <option>Food</option>
+                    <option>Rent</option>
+                    <option>Utilities</option>
+                    <option>Salary</option>
+                    <option>Entertainment</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="margin-top:8px">
+                <label>Description</label>
+                <input id="desc" type="text" placeholder="e.g. Groceries, Salary" />
+              </div>
+
+              <div class="row" style="margin-top:8px">
+                <div class="col">
+                  <label>Amount</label>
+                  <input id="amount" type="number" step="0.01" placeholder="0.00" />
+                </div>
+                <div style="width:150px">
+                  <label>Date</label>
+                  <input id="date" type="date" />
+                </div>
+              </div>
+
+              <div class="flex" style="margin-top:12px">
+                <button id="addBtn" class="btn">Add</button>
+                <button id="saveEditBtn" class="btn" style="display:none">Save</button>
+                <button id="cancelEditBtn" type="button" class="btn ghost" style="display:none">Cancel</button>
+                <button id="clearBtn" type="button" class="btn ghost">Clear all</button>
+                <div style="margin-left:auto" class="small">Balance: <strong id="balance">0.00</strong></div>
+              </div>
+            </form>
+
+            <div class="transactions" id="transactions">
+              <div class="muted">No transactions yet</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TRANSACTIONS VIEW -->
+        <div id="view-transactions" class="view hidden">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <h2 style="margin:0 0 6px 0">Transactions</h2>
+                <div class="small">Filter, export or manage transactions.</div>
+              </div>
+              <div class="flex">
+                <select id="monthFilter">
+                  <option value="all">All months</option>
+                </select>
+                <select id="categoryFilter">
+                  <option value="all">All categories</option>
+                </select>
+                <button id="exportCsv" class="btn ghost">Export CSV</button>
+                <button id="resetStorage" class="btn ghost">Reset storage</button>
+              </div>
+            </div>
+
+            <div class="transactions" id="txList"></div>
+          </div>
+        </div>
+
+        <!-- SUMMARY VIEW -->
+        <div id="view-summary" class="view hidden">
+          <div class="card">
+            <h2 style="margin:0 0 8px 0">Summary</h2>
+            <div class="totals">
+              <div class="tot-row"><div class="small">Total Income</div><div id="totalIncome">0.00</div></div>
+              <div class="tot-row"><div class="small">Total Expense</div><div id="totalExpense">0.00</div></div>
+              <div class="tot-row"><div class="small">Net</div><div id="net">0.00</div></div>
+            </div>
+            <div style="margin-top:12px" class="small">Categories</div>
+            <div id="categoryChips" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"></div>
+          </div>
+        </div>
+
+        <!-- CHART VIEW -->
+        <div id="view-chart" class="view hidden">
+          <div class="card">
+            <h2 style="margin:0 0 8px 0">Income vs Expense (by month)</h2>
+            <div style="height:300px">
+              <canvas id="chart"></canvas>
+            </div>
+            <div style="margin-top:10px" class="flex">
+              <button id="refreshChart" class="btn">Refresh</button>
+              <div style="margin-left:auto" class="small">Chart updates automatically when you add/delete transactions.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- right column -->
+      <aside>
+        <div class="card">
+          <h3 style="margin:0 0 8px 0">Quick Summary</h3>
+          <div class="small">Totals updated live</div>
+          <div style="margin-top:10px" class="totals">
+            <div class="tot-row"><div class="small">Income</div><div id="sideIncome">0.00</div></div>
+            <div class="tot-row"><div class="small">Expense</div><div id="sideExpense">0.00</div></div>
+            <div class="tot-row"><div class="small">Net</div><div id="sideNet">0.00</div></div>
+          </div>
+
+          <div style="margin-top:12px" class="small">Actions</div>
+          <div style="margin-top:8px" class="flex">
+            <button id="openTransactions" class="btn ghost">View transactions</button>
+            <button id="openChart" class="btn ghost">Open chart</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer>Made with ❤️ — single-file Budget Manager</footer>
+  </div>
+
+  <script>
+    // ----------------------
+    // App state & helpers
+    // ----------------------
+    const STORAGE_KEY = 'budget_manager_v2';
+    let data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); // start blank if nothing
+    const today = new Date().toISOString().slice(0,10);
+
+    // DOM refs
+    const nav = document.getElementById('nav');
+    const tabs = Array.from(document.querySelectorAll('.tab'));
+    const views = { home: document.getElementById('view-home'), transactions: document.getElementById('view-transactions'), summary: document.getElementById('view-summary'), chart: document.getElementById('view-chart') };
+
+    const txForm = document.getElementById('txForm');
+    const typeEl = document.getElementById('type');
+    const categoryEl = document.getElementById('category');
+    const descEl = document.getElementById('desc');
+    const amountEl = document.getElementById('amount');
+    const dateEl = document.getElementById('date');
+    const addBtn = document.getElementById('addBtn');
+    const saveEditBtn = document.getElementById('saveEditBtn');
+    const cancelEditBtn = document.getElementById('cancelEditBtn');
+    const clearBtn = document.getElementById('clearBtn');
+
+    const transactionsEl = document.getElementById('transactions');
+    const txListEl = document.getElementById('txList');
+
+    const balanceEl = document.getElementById('balance');
+    const totalIncomeEl = document.getElementById('totalIncome');
+    const totalExpenseEl = document.getElementById('totalExpense');
+    const netEl = document.getElementById('net');
+    const sideIncome = document.getElementById('sideIncome');
+    const sideExpense = document.getElementById('sideExpense');
+    const sideNet = document.getElementById('sideNet');
+
+    const monthFilter = document.getElementById('monthFilter');
+    const categoryFilter = document.getElementById('categoryFilter');
+    const exportCsvBtn = document.getElementById('exportCsv');
+    const resetStorageBtn = document.getElementById('resetStorage');
+    const categoryChips = document.getElementById('categoryChips');
+
+    const openTransactionsBtn = document.getElementById('openTransactions');
+    const openChartBtn = document.getElementById('openChart');
+
+    // Chart
+    let chart = null;
+    const chartCtx = document.getElementById('chart').getContext('2d');
+
+    // Edit state
+    let editId = null;
+
+    // Init UI defaults
+    dateEl.value = today;
+
+    // ----------------------
+    // Utilities
+    // ----------------------
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+    function uid(){ return Math.random().toString(36).slice(2,9); }
+    function formatCurrency(n){ return Number(n || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}); }
+    function clamp(n){ return Number((n||0)); }
+
+    // ----------------------
+    // Navigation
+    // ----------------------
+    nav.addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab');
+      if(!btn) return;
+      const tab = btn.dataset.tab;
+      setTab(tab);
+    });
+
+    function setTab(tab){
+      tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      Object.keys(views).forEach(k => views[k].classList.toggle('hidden', k !== tab));
+      // refresh chart when opening chart
+      if(tab === 'chart') renderChart();
+    }
+
+    // ----------------------
+    // Render & helpers
+    // ----------------------
+    function populateFilters(){
+      const months = Array.from(new Set(data.map(t => t.date ? t.date.slice(0,7) : null).filter(Boolean))).sort().reverse();
+      monthFilter.innerHTML = '<option value="all">All months</option>' + months.map(m => `<option value="${m}">${m}</option>`).join('');
+      const cats = Array.from(new Set(data.map(t => t.category))).filter(Boolean).sort();
+      categoryFilter.innerHTML = '<option value="all">All categories</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+      // side chips
+      categoryChips.innerHTML = cats.map(c => `<span style="padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.02);font-size:13px">${c}</span>`).join('');
+    }
+
+    function renderTransactionsView(){
+      const mf = monthFilter.value || 'all';
+      const cf = categoryFilter.value || 'all';
+      const filtered = data.filter(t => (mf === 'all' || (t.date && t.date.slice(0,7) === mf)) && (cf === 'all' || t.category === cf))
+        .sort((a,b) => new Date(b.date) - new Date(a.date));
+      txListEl.innerHTML = filtered.length ? filtered.map(t => txRowHtml(t)).join('') : `<div class="muted">No transactions</div>`;
+    }
+
+    function renderHomeTransactions(){
+      const recent = data.slice().sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0,8);
+      transactionsEl.innerHTML = recent.length ? recent.map(t => txRowHtml(t)).join('') : `<div class="muted">No transactions yet</div>`;
+    }
+
+    function txRowHtml(t){
+      const sign = t.type === 'income' ? '+' : '-';
+      const cls = t.type === 'income' ? 'income' : 'expense';
+      return `
+        <div class="tx" data-id="${t.id}">
+          <div class="meta">
+            <div class="pill ${cls}">${t.type}</div>
+            <div>
+              <div style="font-weight:600">${escapeHtml(t.desc)}</div>
+              <div class="muted">${escapeHtml(t.category)} • ${t.date || ''}</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div style="font-weight:700">${sign}${formatCurrency(t.amount)}</div>
+            <button class="tab ghost" data-action="edit" data-id="${t.id}" style="padding:6px 8px">Edit</button>
+            <button class="tab ghost" data-action="delete" data-id="${t.id}" style="padding:6px 8px">Delete</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // render totals & side summary
+    function renderTotals(){
+      const income = data.filter(t => t.type === 'income').reduce((s,t) => s + clamp(t.amount), 0);
+      const expense = data.filter(t => t.type === 'expense').reduce((s,t) => s + clamp(t.amount), 0);
+      const net = income - expense;
+      totalIncomeEl.textContent = formatCurrency(income);
+      totalExpenseEl.textContent = formatCurrency(expense);
+      netEl.textContent = formatCurrency(net);
+      sideIncome.textContent = formatCurrency(income);
+      sideExpense.textContent = formatCurrency(expense);
+      sideNet.textContent = formatCurrency(net);
+      balanceEl.textContent = formatCurrency(net);
+    }
+
+    // chart
+    function renderChart(){
+      const grouped = {};
+      data.forEach(t => {
+        const m = t.date ? t.date.slice(0,7) : 'unknown';
+        if(!grouped[m]) grouped[m] = {income:0,expense:0};
+        grouped[m][t.type] += clamp(t.amount);
+      });
+      const months = Object.keys(grouped).sort();
+      const incomes = months.map(m => grouped[m].income);
+      const expenses = months.map(m => grouped[m].expense);
+
+      if(chart) chart.destroy();
+      chart = new Chart(chartCtx, {
+        type: 'bar',
+        data: {
+          labels: months,
+          datasets: [
+            { label: 'Income', data: incomes, stack: 'a', backgroundColor: 'rgba(54,176,255,0.9)' },
+            { label: 'Expense', data: expenses, stack: 'a', backgroundColor: 'rgba(249,115,115,0.9)' }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { labels: { color: '#cfe9ff' } }
+          },
+          scales: {
+            x: { ticks: { color: '#9fb3c9' } },
+            y: { ticks: { color: '#9fb3c9' } }
+          }
+        }
+      });
+    }
+
+    // escape helper
+    function escapeHtml(s){ return String(s || '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+    // ----------------------
+    // Event wiring
+    // ----------------------
+    // delegated clicks in transactions (both lists)
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if(btn){
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        if(action === 'delete') {
+          if(confirm('Delete this transaction?')){
+            data = data.filter(t => t.id !== id);
+            save(); refreshAll();
+          }
+        }
+        if(action === 'edit') {
+          startEdit(id);
+        }
+      }
+    });
+
+    // add new tx
+    addBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const a = Number(amountEl.value || 0);
+      if(!descEl.value.trim() || !a){ alert('Please enter a description and non-zero amount'); return; }
+      const tx = { id: uid(), type: typeEl.value, desc: descEl.value.trim(), amount: Math.abs(a), category: categoryEl.value || 'General', date: dateEl.value || today };
+      data.push(tx); save(); resetForm(); refreshAll();
+    });
+
+    // save edit
+    saveEditBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      if(!editId) return;
+      const a = Number(amountEl.value || 0);
+      if(!descEl.value.trim() || !a){ alert('Please enter a description and non-zero amount'); return; }
+      const idx = data.findIndex(t => t.id === editId);
+      if(idx === -1) return;
+      data[idx] = { ...data[idx], type: typeEl.value, desc: descEl.value.trim(), amount: Math.abs(a), category: categoryEl.value || 'General', date: dateEl.value || today };
+      save(); resetForm(); switchToAddMode(); refreshAll();
+    });
+
+    cancelEditBtn.addEventListener('click', (ev) => { ev.preventDefault(); resetForm(); switchToAddMode(); });
+
+    function startEdit(id){
+      const tx = data.find(t => t.id === id);
+      if(!tx) return;
+      editId = id;
+      typeEl.value = tx.type;
+      categoryEl.value = tx.category || 'General';
+      descEl.value = tx.desc;
+      amountEl.value = tx.amount;
+      dateEl.value = tx.date || today;
+      addBtn.style.display = 'none';
+      saveEditBtn.style.display = 'inline-block';
+      cancelEditBtn.style.display = 'inline-block';
+      // switch to Home tab where the form is
+      setTab('home');
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+
+    function switchToAddMode(){
+      editId = null;
+      addBtn.style.display = 'inline-block';
+      saveEditBtn.style.display = 'none';
+      cancelEditBtn.style.display = 'none';
+    }
+
+    function resetForm(){
+      typeEl.value = 'expense';
+      categoryEl.value = 'General';
+      descEl.value = '';
+      amountEl.value = '';
+      dateEl.value = today;
+    }
+
+    // clear all
+    clearBtn.addEventListener('click', () => {
+      if(!confirm('Clear ALL transactions? This will remove them from local storage.')) return;
+      data = []; save(); refreshAll();
+    });
+
+    // filters & export & reset
+    monthFilter.addEventListener('change', renderTransactionsView);
+    categoryFilter.addEventListener('change', renderTransactionsView);
+
+    exportCsvBtn.addEventListener('click', () => {
+      if(!data.length){ alert('No data to export'); return; }
+      const rows = data.map(t => [t.id,t.type,t.desc,t.category,t.amount,t.date]);
+      const header = ['id','type','desc','category','amount','date'];
+      const csv = [header, ...rows].map(r => r.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv'}); const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'budget_export.csv'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    resetStorageBtn.addEventListener('click', () => {
+      if(confirm('Reset local storage and reload page?')){ localStorage.removeItem(STORAGE_KEY); location.reload(); }
+    });
+
+    openTransactionsBtn.addEventListener('click', () => { setTab('transactions'); });
+    openChartBtn.addEventListener('click', () => { setTab('chart'); });
+
+    document.getElementById('refreshChart').addEventListener('click', renderChart);
+
+    // ----------------------
+    // Initialization & refresh
+    // ----------------------
+    function refreshAll(){
+      populateFilters();
+      renderTotals();
+      renderHomeTransactions();
+      renderTransactionsView();
+      renderChart();
+    }
+
+    // first render
+    refreshAll();
+    setTab('home');
+
+    // ensure saving on unload (optional)
+    window.addEventListener('beforeunload', () => save());
+  </script>
+</body>
+</html>
